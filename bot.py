@@ -214,11 +214,11 @@ def assign_relics(
         role_fit = 0.0
         if relic.guardian_hp > 0:
             if hero.role == "FIGHTER":
-                role_fit = 7.0
+                role_fit = 8.0
             elif hero.role == "CLERIC":
-                role_fit = 2.0
-            elif hero.role == "MAGE" and hero.cooldown == 0:
-                role_fit = 3.0
+                role_fit = 1.0
+            elif hero.role == "MAGE":
+                role_fit = 3.0 if hero.cooldown == 0 else -6.0
 
         enemy_d = opp_min_dist[relic.id]
         contest_bonus = 0.0
@@ -655,13 +655,22 @@ def choose_guard_target(
     if fighter.role != "FIGHTER":
         return None
 
+    # In Wood 1, if Fighter is next to a surviving Undead Guardian, self/ally GUARD cuts
+    # counter-attack damage from 4 down to 1!
+    surviving_guardian_near = any(
+        r.guardian_hp > friendly_relic_damage_at(r, my_next, state)
+        and fighter_next.manhattan(r.pos) <= 1
+        for r in state.relics
+        if r.guardian_hp > 0
+    )
+
     adj_allies = [
         a
         for a in state.my_heroes
         if a.id != fighter.id and fighter_next.manhattan(my_next[a.id]) <= 1
     ]
     if not adj_allies:
-        return None
+        return fighter if surviving_guardian_near else None
 
     def threat_score(ally: Hero) -> tuple[int, int]:
         ap = my_next[ally.id]
@@ -687,7 +696,7 @@ def choose_guard_target(
         ),
         default=99,
     )
-    if min_dist <= 4:
+    if min_dist <= 4 or surviving_guardian_near:
         return best_ally
     return None
 

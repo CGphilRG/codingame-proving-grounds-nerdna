@@ -32,6 +32,7 @@ public class Referee extends AbstractReferee {
     public static final int WIDTH = 11;
     public static final int HEIGHT = 11;
     public static final int MAX_TURNS = 100;
+    private static final int GUARDIAN_COUNTER_DAMAGE = 4;
     private static final int CELL_SIZE = 76;
     private static final int ORIGIN_X = (1920 - WIDTH * CELL_SIZE) / 2;
     private static final int ORIGIN_Y = (1080 - HEIGHT * CELL_SIZE) / 2 + 25;
@@ -128,8 +129,16 @@ public class Referee extends AbstractReferee {
                     {WIDTH - 1 - cx2, HEIGHT - 1 - cy2}
                 };
                 boolean validSpacing = true;
+                int[][] spawns = {{1, 5}, {1, 3}, {1, 7}, {WIDTH - 2, 5}, {WIDTH - 2, 7}, {WIDTH - 2, 3}};
                 for (int i = 0; i < pts.length && validSpacing; i++) {
-                    for (int j = i + 1; j < pts.length; j++) {
+                    for (int[] sp : spawns) {
+                        int ds = Math.abs(pts[i][0] - sp[0]) + Math.abs(pts[i][1] - sp[1]);
+                        if (ds < 2) {
+                            validSpacing = false;
+                            break;
+                        }
+                    }
+                    for (int j = i + 1; j < pts.length && validSpacing; j++) {
                         int d = Math.abs(pts[i][0] - pts[j][0]) + Math.abs(pts[i][1] - pts[j][1]);
                         if (d < 3) {
                             validSpacing = false;
@@ -859,6 +868,15 @@ public class Referee extends AbstractReferee {
                         r.getGuardianSprite().setVisible(false);
                         for (Player p : contributors) {
                             p.setScore(p.getScore() + 10);
+                        }
+                    } else {
+                        // Surviving Undead Guardian retaliates against every adjacent living hero (reduced by GUARD)
+                        for (Hero h : allHeroes) {
+                            if (!h.isAlive()) continue;
+                            int dist = Math.abs(h.getX() - r.getX()) + Math.abs(h.getY() - r.getY());
+                            if (dist <= 1) {
+                                h.takeDamage(GUARDIAN_COUNTER_DAMAGE);
+                            }
                         }
                     }
                 }
