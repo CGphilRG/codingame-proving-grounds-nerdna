@@ -1,0 +1,34 @@
+read width:int height:int leagueLevel:int
+gameloop
+loop height read row:word(16)
+read heroCount:int
+loop heroCount read heroId:int owner:int role:word(12) x:int y:int hp:int cooldown:int
+read relicCount:int
+loop relicCount read relicId:int rx:int ry:int relicValue:int guardianHp:int
+loop 3 write join("MOVE", "5", "5")
+
+STATEMENT
+Command your tactical Role-Playing Game (RPG) party (Fighter, Mage, Cleric) in Nerdna's Proving Grounds! Claim ancient Relics and vanquish the opposing party.
+
+INPUT
+width: Width of the dungeon grid (11)
+height: Height of the dungeon grid (11)
+leagueLevel: Current Wood division (3=Wood 3, 2=Wood 2, 1=Wood 1)
+row: One row of the dungeon grid ('.'=walkable floor, '#'=pillar)
+heroCount: Total number of alive heroes
+heroId: Unique identifier of the hero
+owner: 0 if your hero (listed first), 1 if opponent hero
+role: Hero class (FIGHTER, MAGE, CLERIC)
+x: X coordinate of the hero
+y: Y coordinate of the hero
+hp: Current Hit Points (HP) of the hero
+cooldown: Turns remaining before hero can use an ability
+relicCount: Number of uncollected Relic Chests
+relicId: Unique ID of the Relic Chest
+rx: X coordinate of the Relic Chest
+ry: Y coordinate of the Relic Chest
+relicValue: Points awarded upon collecting this Relic
+guardianHp: Guardian HP (always 0 in Wood 2)
+
+OUTPUT
+One line per alive owned hero: (MOVE <x> <y> | WAIT) [SLASH <targetId> | GUARD <allyId> | FIREBALL <tx> <ty> | HEAL <allyId>]

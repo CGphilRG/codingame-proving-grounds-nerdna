@@ -3,10 +3,12 @@ package com.codingame.game;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Random;
+import java.util.Set;
 
 import com.codingame.gameengine.core.AbstractPlayer.TimeoutException;
 import com.codingame.gameengine.core.AbstractReferee;
@@ -75,8 +77,9 @@ public class Referee extends AbstractReferee {
         spawnParties();
         initGraphics();
 
+        int woodDivision = Math.max(1, 4 - leagueLevel);
         for (Player player : gameManager.getActivePlayers()) {
-            player.sendInputLine(String.format("%d %d %d", WIDTH, HEIGHT, leagueLevel));
+            player.sendInputLine(String.format("%d %d %d", WIDTH, HEIGHT, woodDivision));
         }
     }
 
@@ -104,18 +107,48 @@ public class Referee extends AbstractReferee {
             }
             grid[mid][mid] = '.';
 
-            // Place 5 symmetric Relics (center + 2 seed-randomized symmetric pairs)
+            // Place 5 rotational-symmetric Relics (center + 2 pairs) with min Manhattan spacing >= 3
             relics.clear();
             int rid = 0;
             int guardHp = (leagueLevel >= 3) ? 14 : 0;
             relics.add(new Relic(rid++, mid, mid, 25, guardHp));
 
-            int rx1 = 2 + rng.nextInt(4); // 2..5
-            int ry1 = 1 + rng.nextInt(3); // 1..3
-            int rx2 = 2 + rng.nextInt(3); // 2..4
-            int ry2 = 2 + rng.nextInt(3); // 2..4
-            if (rx2 == rx1 && ry2 == ry1) {
-                ry2 = (ry1 % 4) + 1;
+            int rx1 = 2, ry1 = 2, rx2 = 2, ry2 = 8;
+            boolean placedPairs = false;
+            for (int pTry = 0; pTry < 60; pTry++) {
+                int cx1 = 2 + rng.nextInt(4); // 2..5
+                int cy1 = 1 + rng.nextInt(4); // 1..4
+                int cx2 = 2 + rng.nextInt(4); // 2..5
+                int cy2 = 6 + rng.nextInt(4); // 6..9
+                int[][] pts = {
+                    {mid, mid},
+                    {cx1, cy1},
+                    {WIDTH - 1 - cx1, HEIGHT - 1 - cy1},
+                    {cx2, cy2},
+                    {WIDTH - 1 - cx2, HEIGHT - 1 - cy2}
+                };
+                boolean validSpacing = true;
+                for (int i = 0; i < pts.length && validSpacing; i++) {
+                    for (int j = i + 1; j < pts.length; j++) {
+                        int d = Math.abs(pts[i][0] - pts[j][0]) + Math.abs(pts[i][1] - pts[j][1]);
+                        if (d < 3) {
+                            validSpacing = false;
+                            break;
+                        }
+                    }
+                }
+                if (validSpacing) {
+                    rx1 = cx1;
+                    ry1 = cy1;
+                    rx2 = cx2;
+                    ry2 = cy2;
+                    placedPairs = true;
+                    break;
+                }
+            }
+            if (!placedPairs) {
+                rx1 = 2; ry1 = 2;
+                rx2 = 2; ry2 = 8;
             }
             int[][] pairs = {{rx1, ry1}, {rx2, ry2}};
             for (int[] p : pairs) {
@@ -213,13 +246,26 @@ public class Referee extends AbstractReferee {
             .setStrokeColor(0x000000)
             .setZIndex(30);
 
+        graphicEntityModule.createRectangle()
+            .setX(960 - 150)
+            .setY(92 - 24)
+            .setWidth(300)
+            .setHeight(48)
+            .setFillColor(0x0c101a)
+            .setAlpha(0.86)
+            .setLineWidth(2)
+            .setLineColor(0x4a5568)
+            .setZIndex(28);
+
         turnText = graphicEntityModule.createText("TURN 0 / " + MAX_TURNS)
             .setX(960)
             .setY(92)
             .setAnchor(0.5)
             .setFontFamily("Lato")
-            .setFontSize(36)
-            .setFillColor(0xf6e05e)
+            .setFontSize(34)
+            .setFillColor(0xfef08a)
+            .setStrokeThickness(4)
+            .setStrokeColor(0x000000)
             .setZIndex(30);
 
         // Player HUD Panels
@@ -539,7 +585,11 @@ public class Referee extends AbstractReferee {
 
     private void parseOutputs(Player player, List<String> outputs) {
         List<Hero> myAlive = player.getAliveHeroes();
-        for (int i = 0; i < myAlive.size() && i < outputs.size(); i++) {
+        if (outputs.size() < myAlive.size()) {
+            disqualify(player, "did not provide enough output lines!");
+            return;
+        }
+        for (int i = 0; i < myAlive.size(); i++) {
             Hero h = myAlive.get(i);
             String line = outputs.get(i).trim();
             if (line.isEmpty()) {
@@ -553,7 +603,7 @@ public class Referee extends AbstractReferee {
                 if ("MOVE".equals(cmd)) {
                     int mx = Integer.parseInt(tokens[c++]);
                     int my = Integer.parseInt(tokens[c++]);
-                    if (mx >= 0 && mx < WIDTH && my >= 0 && my < HEIGHT) {
+                    if (mx >= 0 && mx < WIDTH && my >= 0 && my < HEIGHT && grid[my][mx] == '.') {
                         h.setMoveTarget(mx, my);
                     }
                 } else if (!"WAIT".equals(cmd)) {
@@ -566,6 +616,11 @@ public class Referee extends AbstractReferee {
                     if ("SLASH".equals(act)) {
                         int tid = Integer.parseInt(tokens[c++]);
                         h.setAction(Hero.ActionType.SLASH, tid, -1);
+                    } else if ("GUARD".equals(act)) {
+                        int aid = Integer.parseInt(tokens[c++]);
+                        if (h.getRole() == Hero.Role.FIGHTER) {
+                            h.setAction(Hero.ActionType.GUARD, aid, -1);
+                        }
                     } else if ("FIREBALL".equals(act)) {
                         int tx = Integer.parseInt(tokens[c++]);
                         int ty = Integer.parseInt(tokens[c++]);
@@ -577,12 +632,15 @@ public class Referee extends AbstractReferee {
                         if (leagueLevel >= 2 && h.getRole() == Hero.Role.CLERIC) {
                             h.setAction(Hero.ActionType.HEAL, aid, -1);
                         }
-                    } else if ("GUARD".equals(act)) {
-                        int aid = Integer.parseInt(tokens[c++]);
-                        if (leagueLevel >= 3 && h.getRole() == Hero.Role.FIGHTER) {
-                            h.setAction(Hero.ActionType.GUARD, aid, -1);
-                        }
+                    } else {
+                        disqualify(player, "unrecognized ability '" + act + "'");
+                        return;
                     }
+                }
+
+                if (c != tokens.length) {
+                    disqualify(player, "unexpected extra tokens in '" + line + "'");
+                    return;
                 }
             } catch (Exception e) {
                 disqualify(player, "malformed command '" + line + "'");
@@ -678,7 +736,7 @@ public class Referee extends AbstractReferee {
     }
 
     private void resolveActions() {
-        // 1. Resolve GUARD stances first
+        // 1. Resolve GUARD stances first (Fighter only; orthogonally adjacent friendly hero or self)
         for (Hero h : allHeroes) {
             if (!h.isAlive() || h.getActionType() != Hero.ActionType.GUARD) continue;
             Hero ally = heroById.get(h.getActionParam1());
@@ -689,52 +747,91 @@ public class Referee extends AbstractReferee {
             }
         }
 
-        // 2. Resolve SLASH and FIREBALL attacks
+        // 2. Collect simultaneous SLASH and FIREBALL effects before applying damage/eliminations
+        Set<Integer> aliveAtCombatStart = new HashSet<>();
+        Map<Hero, List<Integer>> pendingHeroHits = new HashMap<>();
         for (Hero h : allHeroes) {
-            if (!h.isAlive()) continue;
+            if (h.isAlive()) {
+                aliveAtCombatStart.add(h.getId());
+                pendingHeroHits.put(h, new ArrayList<>());
+            }
+        }
+        Map<Relic, Integer> pendingGuardianDamage = new HashMap<>();
+        Map<Relic, Set<Player>> guardianAttackers = new HashMap<>();
+
+        for (Hero h : allHeroes) {
+            if (!aliveAtCombatStart.contains(h.getId())) continue;
             if (h.getActionType() == Hero.ActionType.SLASH) {
                 Hero target = heroById.get(h.getActionParam1());
-                if (target != null && target.isAlive() && target.getOwner() != h.getOwner()
+                if (target != null && aliveAtCombatStart.contains(target.getId()) && target.getOwner() != h.getOwner()
                     && Math.abs(h.getX() - target.getX()) + Math.abs(h.getY() - target.getY()) <= 1) {
-                    target.takeDamage(h.getRole().attackDamage);
+                    pendingHeroHits.get(target).add(h.getRole().attackDamage);
                     h.getOwner().setScore(h.getOwner().getScore() + 3);
                     fxSlash.setX(cellX(target.getX())).setY(cellY(target.getY())).setVisible(true);
                 }
-            } else if (h.getActionType() == Hero.ActionType.FIREBALL && h.getCooldown() == 0) {
+            } else if (h.getActionType() == Hero.ActionType.FIREBALL
+                && leagueLevel >= 2 && h.getRole() == Hero.Role.MAGE && h.getCooldown() == 0) {
                 int tx = h.getActionParam1(), ty = h.getActionParam2();
-                if (Math.abs(h.getX() - tx) + Math.abs(h.getY() - ty) <= 3) {
+                if (tx >= 0 && tx < WIDTH && ty >= 0 && ty < HEIGHT
+                    && Math.abs(h.getX() - tx) + Math.abs(h.getY() - ty) <= 3) {
                     h.setCooldown(2);
                     fxFireball.setX(cellX(tx)).setY(cellY(ty)).setVisible(true);
                     for (Hero enemy : allHeroes) {
-                        if (enemy.isAlive() && enemy.getOwner() != h.getOwner()
+                        if (aliveAtCombatStart.contains(enemy.getId()) && enemy.getOwner() != h.getOwner()
                             && Math.abs(enemy.getX() - tx) + Math.abs(enemy.getY() - ty) <= 1) {
-                            enemy.takeDamage(8);
+                            pendingHeroHits.get(enemy).add(8);
                             h.getOwner().setScore(h.getOwner().getScore() + 4);
                         }
                     }
                     for (Relic r : relics) {
                         if (!r.isCollected() && r.getGuardianHp() > 0
                             && Math.abs(r.getX() - tx) + Math.abs(r.getY() - ty) <= 1) {
-                            r.damageGuardian(8);
-                            if (r.getGuardianHp() == 0) {
-                                r.getGuardianSprite().setVisible(false);
-                                h.getOwner().setScore(h.getOwner().getScore() + 10);
-                            }
+                            pendingGuardianDamage.merge(r, 8, Integer::sum);
+                            guardianAttackers.computeIfAbsent(r, k -> new HashSet<>()).add(h.getOwner());
                         }
                     }
                 }
             }
         }
 
-        // 3. Resolve Cleric HEAL (DIOS)
+        // Apply hero damage simultaneously and award +15 elimination bonus once per slain hero
+        for (Hero target : allHeroes) {
+            if (!aliveAtCombatStart.contains(target.getId())) continue;
+            for (int dmg : pendingHeroHits.get(target)) {
+                target.takeDamage(dmg);
+            }
+            if (!target.isAlive()) {
+                Player killer = gameManager.getPlayer(1 - target.getOwner().getIndex());
+                killer.setScore(killer.getScore() + 15);
+            }
+        }
+
+        // Apply simultaneous FIREBALL damage to Undead Guardians (+10 to each contributing player on kill)
+        for (Map.Entry<Relic, Integer> entry : pendingGuardianDamage.entrySet()) {
+            Relic r = entry.getKey();
+            if (r.getGuardianHp() > 0) {
+                r.damageGuardian(entry.getValue());
+                if (r.getGuardianHp() == 0) {
+                    r.getGuardianSprite().setVisible(false);
+                    for (Player attacker : guardianAttackers.get(r)) {
+                        attacker.setScore(attacker.getScore() + 10);
+                    }
+                }
+            }
+        }
+
+        // 3. Resolve Cleric HEAL (DIOS) AFTER combat: dead heroes cannot be healed; +2 only if HP restored > 0
         for (Hero h : allHeroes) {
-            if (!h.isAlive() || h.getActionType() != Hero.ActionType.HEAL || h.getCooldown() > 0) continue;
+            if (!h.isAlive() || h.getActionType() != Hero.ActionType.HEAL
+                || leagueLevel < 2 || h.getRole() != Hero.Role.CLERIC || h.getCooldown() > 0) continue;
             Hero ally = heroById.get(h.getActionParam1());
             if (ally != null && ally.isAlive() && ally.getOwner() == h.getOwner()
                 && Math.abs(h.getX() - ally.getX()) + Math.abs(h.getY() - ally.getY()) <= 3) {
                 h.setCooldown(2);
-                ally.heal(10);
-                h.getOwner().setScore(h.getOwner().getScore() + 2);
+                int restored = ally.heal(10);
+                if (restored > 0) {
+                    h.getOwner().setScore(h.getOwner().getScore() + 2);
+                }
                 fxHeal.setX(cellX(ally.getX())).setY(cellY(ally.getY())).setVisible(true);
             }
         }
@@ -743,25 +840,43 @@ public class Referee extends AbstractReferee {
     private void resolveRelicsAndScoring() {
         for (Relic r : relics) {
             if (r.isCollected()) continue;
-            for (Hero h : allHeroes) {
-                if (!h.isAlive()) continue;
-                int dist = Math.abs(h.getX() - r.getX()) + Math.abs(h.getY() - r.getY());
-                if (r.getGuardianHp() > 0 && dist <= 1) {
-                    r.damageGuardian(h.getRole().attackDamage);
-                    if (r.getGuardianHp() == 0) {
-                        r.getGuardianSprite().setVisible(false);
-                        h.getOwner().setScore(h.getOwner().getScore() + 10);
+
+            // Simultaneous Undead Guardian damage from all alive heroes within Manhattan distance <= 1
+            if (r.getGuardianHp() > 0) {
+                int totalDmg = 0;
+                Set<Player> contributors = new HashSet<>();
+                for (Hero h : allHeroes) {
+                    if (!h.isAlive()) continue;
+                    int dist = Math.abs(h.getX() - r.getX()) + Math.abs(h.getY() - r.getY());
+                    if (dist <= 1) {
+                        totalDmg += h.getRole().attackDamage;
+                        contributors.add(h.getOwner());
                     }
                 }
-                if (r.getGuardianHp() == 0 && dist == 0) {
-                    r.setCollected(true);
-                    r.getGuardianSprite().setVisible(false);
-                    r.getRootGroup().setVisible(false);
-                    h.getOwner().setScore(h.getOwner().getScore() + r.getValue());
-                    gameManager.addToGameSummary(GameManager.formatSuccessMessage(
-                        String.format("%s's %s %d claimed Relic %d (+%d pts)!",
-                            h.getOwner().getNicknameToken(), h.getRole().name(), h.getId(), r.getId(), r.getValue())));
-                    break;
+                if (totalDmg > 0) {
+                    r.damageGuardian(totalDmg);
+                    if (r.getGuardianHp() == 0) {
+                        r.getGuardianSprite().setVisible(false);
+                        for (Player p : contributors) {
+                            p.setScore(p.getScore() + 10);
+                        }
+                    }
+                }
+            }
+
+            // Collect unguarded Relic if an alive hero stands on its tile (including this turn's slain guardian)
+            if (r.getGuardianHp() == 0) {
+                for (Hero h : allHeroes) {
+                    if (h.isAlive() && h.getX() == r.getX() && h.getY() == r.getY()) {
+                        r.setCollected(true);
+                        r.getGuardianSprite().setVisible(false);
+                        r.getRootGroup().setVisible(false);
+                        h.getOwner().setScore(h.getOwner().getScore() + r.getValue());
+                        gameManager.addToGameSummary(GameManager.formatSuccessMessage(
+                            String.format("%s's %s %d claimed Relic %d (+%d pts)!",
+                                h.getOwner().getNicknameToken(), h.getRole().name(), h.getId(), r.getId(), r.getValue())));
+                        break;
+                    }
                 }
             }
         }

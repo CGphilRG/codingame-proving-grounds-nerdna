@@ -66,7 +66,7 @@ public class Agent1 {
                 }
 
                 String action = "";
-                if ("MAGE".equals(role) && cd == 0 && leagueLevel >= 2) {
+                if ("MAGE".equals(role) && cd == 0 && leagueLevel <= 2) {
                     for (String[] e : enemies) {
                         int ex = Integer.parseInt(e[3]), ey = Integer.parseInt(e[4]);
                         if (Math.abs(hx - ex) + Math.abs(hy - ey) <= 3) {
@@ -74,7 +74,7 @@ public class Agent1 {
                             break;
                         }
                     }
-                } else if ("CLERIC".equals(role) && cd == 0 && leagueLevel >= 2) {
+                } else if ("CLERIC".equals(role) && cd == 0 && leagueLevel <= 2) {
                     for (String[] ally : myHeroes) {
                         int ax = Integer.parseInt(ally[3]), ay = Integer.parseInt(ally[4]);
                         int ahp = Integer.parseInt(ally[5]);
@@ -95,7 +95,7 @@ public class Agent1 {
                     }
                 }
 
-                if (action.isEmpty() && "FIGHTER".equals(role) && leagueLevel >= 3) {
+                if (action.isEmpty() && "FIGHTER".equals(role)) {
                     for (String[] ally : myHeroes) {
                         if (!ally[0].equals(h[0])) {
                             int ax = Integer.parseInt(ally[3]), ay = Integer.parseInt(ally[4]);

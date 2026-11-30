@@ -3,14 +3,14 @@
 <div class="statement-body">
   <!-- LEAGUE ALERT -->
   <div style="color: #7cc576; background-color: rgba(124, 197, 118,.1); padding: 20px; margin-bottom: 15px; text-align: left">
-    <p style="margin-bottom: 0"><b>Wood 2 League:</b> Command <b>2 FIGHTER heroes</b> to explore the dungeon, battle rival fighters, and collect unguarded Relic Chests. Additional hero classes and dungeon hazards will unlock in higher leagues.</p>
+    <p style="margin-bottom: 0"><b>Wood 3 League:</b> Command <b>2 FIGHTER heroes</b> to explore the dungeon, battle rival fighters, and collect unguarded Relic Chests. Additional hero classes and dungeon hazards will unlock in higher divisions.</p>
   </div>
 
   <!-- GOAL -->
   <div class="statement-section statement-goal">
     <h1><span class="icon icon-goal">&nbsp;</span><span>The Goal</span></h1>
     <div class="statement-goal-content">
-      Command a tactical squad of <b>Fighters</b> in Nerdna's dungeon. Claim ancient Relic Chests and outscore the opposing squad over <const>100</const> turns.
+      Command a tactical Role-Playing Game (RPG) squad of <b>Fighters</b> in Nerdna's dungeon. Claim ancient Relic Chests and outscore the opposing squad over <const>100</const> turns.
     </div>
   </div>
 
@@ -18,30 +18,37 @@
   <div class="statement-section statement-rules">
     <h1><span class="icon icon-rules">&nbsp;</span><span>Rules</span></h1>
     <div class="statement-rules-content">
-      <p>The battle takes place on a symmetric <const>11</const>&times;<const>11</const> dungeon grid where each cell is either:</p>
+      <p>The battle takes place on a rotational symmetric <const>11</const>&times;<const>11</const> dungeon grid, where <var>x</var> increases to the right, <var>y</var> increases downwards, and <const>(0, 0)</const> is the top-left corner. Each cell is either:</p>
       <ul>
         <li><const>.</const> : Walkable stone floor tile.</li>
         <li><const>#</const> : Indestructible dungeon pillar (impassable obstacle).</li>
       </ul>
 
       <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Hero Classes &amp; Abilities</h3>
+      <p>All ranges and distances mentioned in this section are measured using Manhattan distance, ignoring obstacles.</p>
       <ul>
-        <li><b>FIGHTER</b> (<const>36</const> Max HP, <const>9</const> Base ATK): Frontline warrior.
+        <li><b>FIGHTER</b> (<const>36</const> Max Hit Points (HP), <const>9</const> Base damage): Frontline warrior.
           <ul>
-            <li><action>SLASH targetId</action> (cooldown <const>1</const>, range <const>1</const>): Strikes an adjacent enemy hero with <var>heroId</var> = <var>targetId</var> for <const>9</const> damage (plus <const>+3</const> bonus score).</li>
-            <li><action>GUARD allyId</action> (cooldown <const>1</const>, range &le; <const>1</const>): Shields an adjacent friendly hero (or self), reducing all damage taken by that hero during the turn by <const>3</const> per damage instance.</li>
+            <li><action>SLASH</action> <var>targetId</var> (no cooldown, range <const>1</const>, usable by any hero class for its own base damage): Strikes an orthogonally adjacent enemy hero for <const>9</const> damage (<const>4</const> as Mage, <const>6</const> as Cleric), awarding <const>+3</const> points.</li>
+            <li><action>GUARD</action> <var>allyId</var> (Fighter only, no cooldown, range &le; <const>1</const>): Shields both the Fighter and an orthogonally adjacent friendly hero (or self), reducing all damage taken by each guarded hero during the turn by <const>3</const> per hit (minimum <const>1</const> damage per hit).</li>
           </ul>
         </li>
       </ul>
 
       <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Turn Resolution Order</h3>
       <ol>
-        <li><b>Cooldown Tick &amp; Simultaneous Movement (<action>MOVE x y</action>):</b> All active cooldowns decrease by <const>1</const>. Each hero advances <const>1</const> orthogonal step along the shortest walkable path (BFS) toward (<var>x</var>, <var>y</var>). If two heroes attempt to enter the same tile or swap tiles, both stay in place.</li>
+        <li><b>Cooldown Tick &amp; Simultaneous Movement (<action>MOVE</action> <var>x</var> <var>y</var> / <action>WAIT</action>):</b> All active cooldowns decrease by <const>1</const>. Each hero given <action>MOVE</action> advances <const>1</const> orthogonal step along a shortest walkable path toward (<var>x</var>, <var>y</var>). If two heroes attempt to enter the same tile or swap tiles, both stay in place.</li>
         <li><b>Protective Stances (<action>GUARD</action>):</b> Fighter guard stances are applied before damage resolution.</li>
-        <li><b>Melee Combat (<action>SLASH</action>):</b> Attacks resolve simultaneously. Eliminating an opposing hero awards <b>+<const>15</const> points</b>.</li>
-        <li><b>Relic Chests:</b> Stepping onto an uncollected Relic Chest collects it and awards its <var>relicValue</var> (<b>+<const>15</const></b> to <b>+<const>25</const> points</b>).</li>
-        <li><b>End of Game Bonus:</b> If all heroes of one player are eliminated, the match ends immediately and the surviving party receives <b>+<const>20</const> bonus points</b> per alive hero.</li>
+        <li><b>Combat (<action>SLASH</action>):</b> Attacks resolve simultaneously: all hit damage and <action>SLASH</action> points (<const>+3</const> per hit) are accumulated before checking eliminations. Eliminating an opposing hero (i.e. reducing the hero's HP to <const>0</const> or below) awards <b>+<const>15</const> points</b> (once per eliminated hero).</li>
+        <li><b>Relic Chests:</b> Any living hero standing on an uncollected Relic Chest collects it immediately and earns its <var>relicValue</var> (<b>+<const>15</const></b> to <b>+<const>25</const> points</b>).</li>
+        <li><b>End of Game Conditions:</b> If all heroes of a player are eliminated, the match ends immediately and the surviving party receives <b>+<const>20</const> bonus points</b> per alive hero. The match also ends early if all Relic Chests have been collected and the score difference exceeds <const>30</const> points; otherwise it runs for <const>100</const> turns.</li>
       </ol>
+
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Invalid &amp; Unexecutable Commands</h3>
+      <ul>
+        <li><b>Invalid commands</b> are commands that do not follow the required syntax (such as an empty line, missing output lines for alive heroes, an unrecognized command or ability name, non-integer parameters, or unexpected extra tokens). Outputting an invalid command causes immediate disqualification (score <const>-1</const> and defeat).</li>
+        <li><b>Unexecutable commands</b> are syntactically valid commands whose preconditions are not met (for example: moving outside the grid or onto a <const>#</const> pillar, casting an ability while <var>cooldown</var> &gt; <const>0</const>, targeting an out-of-range or invalid hero/tile, or using a class/division-unavailable ability). Unexecutable commands are simply ignored without penalty and do not trigger cooldowns.</li>
+      </ul>
 
       <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Viewer Debug Mode</h3>
       <p>Use the <b>RENDER MODE</b> toggle in the viewer settings menu (gear icon) to switch dynamically between <b>RPG SPRITES</b> and <b>GEOMETRIC DEBUG</b>.</p>
@@ -50,14 +57,14 @@
         <div class="icon victory"></div>
         <div class="blk">
           <div class="title">Victory Conditions</div>
-          <div class="text"><ul style="padding-bottom:0"><li>Have a higher score than your opponent at the end of the game (after <const>100</const> turns or when one party is eliminated).</li></ul></div>
+          <div class="text"><ul style="padding-bottom:0"><li>Have more points than your opponent at the end of the game.</li></ul></div>
         </div>
       </div>
       <div class="statement-lose-conditions">
         <div class="icon lose"></div>
         <div class="blk">
           <div class="title">Defeat Conditions</div>
-          <div class="text"><ul style="padding-bottom:0"><li>Have a lower score than your opponent at the end of the game.</li><li>Your program times out or outputs an invalid command.</li></ul></div>
+          <div class="text"><ul style="padding-bottom:0"><li>Have fewer points than your opponent at the end of the game.</li><li>Your program times out or outputs an invalid command.</li></ul></div>
         </div>
       </div>
     </div>
@@ -65,17 +72,17 @@
 
   <!-- PROTOCOL -->
   <div class="statement-section statement-protocol">
-    <h1><span class="icon icon-protocol">&nbsp;</span><span>Game Input</span></h1>
+    <h1><span class="icon icon-protocol">&nbsp;</span><span>Game Protocol</span></h1>
     <div class="blk">
       <div class="title">Initialization Input</div>
       <div class="text">
-        <p><span class="statement-lineno">Line 1:</span> 3 space-separated integers <var>width</var>, <var>height</var> and <var>leagueLevel</var>, the dimensions of the dungeon grid (<const>11</const>&times;<const>11</const>) and the current league level (<const>1</const>, <const>2</const> or <const>3</const>).</p>
+        <p><span class="statement-lineno">Line 1:</span> 3 space-separated integers <var>width</var>, <var>height</var> and <var>leagueLevel</var>, the dimensions of the dungeon grid (<const>11</const>&times;<const>11</const>) and the current Wood division (<const>3</const> for Wood 3, <const>2</const> for Wood 2, <const>1</const> for Wood 1).</p>
       </div>
     </div>
     <div class="blk">
       <div class="title">Input for One Game Turn</div>
       <div class="text">
-        <p><span class="statement-lineno"><var>height</var> lines:</span> a string <var>row</var> of length <var>width</var> representing one row of the dungeon (<const>.</const> for a walkable floor tile, <const>#</const> for an impassable pillar wall).</p>
+        <p><span class="statement-lineno"><var>height</var> lines:</span> a string <var>row</var> of length <var>width</var> representing one row of the dungeon (<const>.</const> for a walkable floor tile, <const>#</const> for an impassable pillar).</p>
         <p><span class="statement-lineno">Next line:</span> an integer <var>heroCount</var>, the total number of alive heroes on the grid.</p>
         <p><span class="statement-lineno">Next <var>heroCount</var> lines:</span> 7 space-separated values <var>heroId</var>, <var>owner</var>, <var>role</var>, <var>x</var>, <var>y</var>, <var>hp</var> and <var>cooldown</var>:</p>
         <ul>
@@ -83,21 +90,25 @@
           <li><var>owner</var>: <const>0</const> if the hero belongs to you (your heroes are always listed first), <const>1</const> if it belongs to your opponent.</li>
           <li><var>role</var>: string indicating the hero class (<const>FIGHTER</const>).</li>
           <li><var>x</var>, <var>y</var>: integer coordinates of the hero on the grid.</li>
-          <li><var>hp</var>: current Hit Points of the hero.</li>
-          <li><var>cooldown</var>: integer turns remaining before the hero's special ability is ready (<const>0</const> = ready).</li>
+          <li><var>hp</var>: integer representing the current HP of the hero.</li>
+          <li><var>cooldown</var>: integer turns remaining before the hero is ready to use an ability (<const>0</const> = ready).</li>
         </ul>
         <p><span class="statement-lineno">Next line:</span> an integer <var>relicCount</var>, the number of uncollected Relic Chests.</p>
-        <p><span class="statement-lineno">Next <var>relicCount</var> lines:</span> 5 space-separated integers <var>relicId</var>, <var>rx</var>, <var>ry</var>, <var>relicValue</var> and <var>guardianHp</var>, the unique ID, coordinates, victory point value, and guardian HP (always <const>0</const> in this league) of each Relic Chest.</p>
+        <p><span class="statement-lineno">Next <var>relicCount</var> lines:</span> 5 space-separated integers <var>relicId</var>, <var>rx</var>, <var>ry</var>, <var>relicValue</var> and <var>guardianHp</var>, the unique ID, coordinates, point value, and guardian HP (always <const>0</const> in this division) of each Relic Chest.</p>
       </div>
     </div>
     <div class="blk">
       <div class="title">Output for One Game Turn</div>
       <div class="text">
-        <p><span class="statement-lineno">One line per alive hero you own</span> (in the exact order they appear in the input): a movement command optionally followed by a class ability:</p>
+        <p><span class="statement-lineno">One line per alive hero you own</span> (in the exact order they appear in the input), containing one movement command:</p>
         <ul>
-          <li><action>MOVE x y</action> (or <action>WAIT</action>) where <var>x</var> and <var>y</var> are target integer coordinates, optionally followed by:</li>
-          <li><action>SLASH targetId</action> (Fighter only, range <const>1</const>)</li>
-          <li><action>GUARD allyId</action> (Fighter only, range &le; <const>1</const>)</li>
+          <li><action>MOVE</action> <var>x</var> <var>y</var> to move the hero toward the integer target coordinates (<var>x</var>, <var>y</var>).</li>
+          <li><action>WAIT</action> to keep the hero stationary.</li>
+        </ul>
+        <p>A <action>MOVE</action> or <action>WAIT</action> command may optionally be followed by one ability:</p>
+        <ul>
+          <li><action>SLASH</action> <var>targetId</var> to strike an enemy hero whose <var>heroId</var> is <var>targetId</var>. Usable by any hero class.</li>
+          <li><action>GUARD</action> <var>allyId</var> to guard the friendly hero whose <var>heroId</var> is <var>allyId</var>. Fighter only.</li>
         </ul>
         <p>Example: <action>MOVE 5 5 SLASH 2</action></p>
       </div>
@@ -107,7 +118,7 @@
       <div class="text">
         <var>width</var> = <const>11</const>, <var>height</var> = <const>11</const><br>
         <const>1</const> &le; <var>heroCount</var> &le; <const>4</const><br>
-        <const>0</const> &le; <var>relicCount</var> &le; <const>5</const><br>
+        <const>0</const> &le; <var>relicCount</var> &le; <const>5</const> (starts at <const>5</const>; reaches <const>0</const> only if all chests are collected while the point difference is &le; <const>30</const>)<br>
         Response time for the first turn &le; <const>1000</const> ms<br>
         Response time per turn &le; <const>50</const> ms<br>
         Maximum number of turns: <const>100</const>
@@ -121,6 +132,14 @@
     <div class="statement-examples-text">
       The complete source code of the referee, Dual-Mode PixiJS viewer, and reference bots is available on GitHub:
       <a href="https://github.com/CGphilRG/codingame-proving-grounds-nerdna" target="_blank" rel="noopener noreferrer">https://github.com/CGphilRG/codingame-proving-grounds-nerdna</a>
+    </div>
+  </div>
+
+  <!-- CREDITS -->
+  <div class="statement-section statement-examples">
+    <h1><span class="icon icon-example">&nbsp;</span><span>Credits</span></h1>
+    <div class="statement-examples-text">
+      <p>Inspired by classic turn-based party dungeon crawlers, notably <i>Wizardry: Proving Grounds of the Mad Overlord</i> (created by <b>Andrew Greenberg</b> and <b>Robert Woodhead</b>, Sir-Tech), including classic spell homages (<i>MAHALITO</i>, <i>DIOS</i>). Dungeon sprite tileset assets by <b>Kenney</b> (CC0 1.0). Built with the official <b>CodinGame Game Engine SDK</b>.</p>
     </div>
   </div>
 </div>

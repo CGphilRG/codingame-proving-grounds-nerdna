@@ -79,10 +79,13 @@ public class Hero {
         this.hp = Math.max(0, this.hp - actual);
     }
 
-    public void heal(int amount) {
-        if (isAlive()) {
-            this.hp = Math.min(role.maxHp, this.hp + amount);
+    public int heal(int amount) {
+        if (!isAlive()) {
+            return 0;
         }
+        int before = this.hp;
+        this.hp = Math.min(role.maxHp, this.hp + amount);
+        return this.hp - before;
     }
 
     public int getId() {
