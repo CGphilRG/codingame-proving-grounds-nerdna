@@ -378,7 +378,14 @@ public class Referee extends AbstractReferee {
                 .setBaseWidth(54)
                 .setBaseHeight(54)
                 .setVisible(r.getGuardianHp() > 0);
-            Group spriteRelicGroup = graphicEntityModule.createGroup(chest, guard);
+            Rectangle guardHpBar = graphicEntityModule.createRectangle()
+                .setX(-20)
+                .setY(-42)
+                .setWidth(40)
+                .setHeight(6)
+                .setFillColor(0xe53e3e)
+                .setVisible(r.getGuardianHp() > 0);
+            Group spriteRelicGroup = graphicEntityModule.createGroup(chest, guard, guardHpBar);
             toggleModule.displayOnToggleState(spriteRelicGroup, "renderMode", true);
 
             Polygon debugDiamond = graphicEntityModule.createPolygon()
@@ -398,6 +405,7 @@ public class Referee extends AbstractReferee {
 
             r.setChestSprite(chest);
             r.setGuardianSprite(guard);
+            r.setGuardianHpBar(guardHpBar);
             r.setRootGroup(rg);
             updateRelicTooltip(r);
         }
@@ -822,9 +830,12 @@ public class Referee extends AbstractReferee {
                 r.damageGuardian(entry.getValue());
                 if (r.getGuardianHp() == 0) {
                     r.getGuardianSprite().setVisible(false);
+                    r.getGuardianHpBar().setVisible(false);
                     for (Player attacker : guardianAttackers.get(r)) {
                         attacker.setScore(attacker.getScore() + 10);
                     }
+                    gameManager.addToGameSummary(GameManager.formatSuccessMessage(
+                        String.format("Undead Guardian on Relic %d was slain by FIREBALL (+10 pts)!", r.getId())));
                 }
             }
         }
@@ -864,18 +875,28 @@ public class Referee extends AbstractReferee {
                 }
                 if (totalDmg > 0) {
                     r.damageGuardian(totalDmg);
+                    fxSlash.setX(cellX(r.getX())).setY(cellY(r.getY())).setVisible(true);
                     if (r.getGuardianHp() == 0) {
                         r.getGuardianSprite().setVisible(false);
+                        r.getGuardianHpBar().setVisible(false);
                         for (Player p : contributors) {
                             p.setScore(p.getScore() + 10);
                         }
+                        gameManager.addToGameSummary(GameManager.formatSuccessMessage(
+                            String.format("Undead Guardian on Relic %d was slain (+10 pts)!", r.getId())));
                     } else {
                         // Surviving Undead Guardian retaliates against every adjacent living hero (reduced by GUARD)
                         for (Hero h : allHeroes) {
                             if (!h.isAlive()) continue;
                             int dist = Math.abs(h.getX() - r.getX()) + Math.abs(h.getY() - r.getY());
                             if (dist <= 1) {
+                                int hpBefore = h.getHp();
                                 h.takeDamage(GUARDIAN_COUNTER_DAMAGE);
+                                int dmgTaken = hpBefore - h.getHp();
+                                fxSlash.setX(cellX(h.getX())).setY(cellY(h.getY())).setVisible(true);
+                                gameManager.addToGameSummary(GameManager.formatErrorMessage(
+                                    String.format("Undead Guardian on Relic %d retaliated (-%d HP) against %s's %s %d!",
+                                        r.getId(), dmgTaken, h.getOwner().getNicknameToken(), h.getRole().name(), h.getId())));
                             }
                         }
                     }
@@ -888,6 +909,7 @@ public class Referee extends AbstractReferee {
                     if (h.isAlive() && h.getX() == r.getX() && h.getY() == r.getY()) {
                         r.setCollected(true);
                         r.getGuardianSprite().setVisible(false);
+                        r.getGuardianHpBar().setVisible(false);
                         r.getRootGroup().setVisible(false);
                         h.getOwner().setScore(h.getOwner().getScore() + r.getValue());
                         gameManager.addToGameSummary(GameManager.formatSuccessMessage(
@@ -913,6 +935,9 @@ public class Referee extends AbstractReferee {
         }
         for (Relic r : relics) {
             if (!r.isCollected()) {
+                if (r.getGuardianHp() > 0) {
+                    r.getGuardianHpBar().setWidth(Math.max(4, (int) Math.round(40.0 * r.getGuardianHp() / 14.0)));
+                }
                 updateRelicTooltip(r);
             }
         }

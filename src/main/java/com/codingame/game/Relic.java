@@ -1,6 +1,7 @@
 package com.codingame.game;
 
 import com.codingame.gameengine.module.entities.Group;
+import com.codingame.gameengine.module.entities.Rectangle;
 import com.codingame.gameengine.module.entities.Sprite;
 
 public class Relic {
@@ -14,6 +15,7 @@ public class Relic {
     private Group rootGroup;
     private Sprite chestSprite;
     private Sprite guardianSprite;
+    private Rectangle guardianHpBar;
 
     public Relic(int id, int x, int y, int value, int guardianHp) {
         this.id = id;
@@ -77,5 +79,13 @@ public class Relic {
 
     public void setGuardianSprite(Sprite guardianSprite) {
         this.guardianSprite = guardianSprite;
+    }
+
+    public Rectangle getGuardianHpBar() {
+        return guardianHpBar;
+    }
+
+    public void setGuardianHpBar(Rectangle guardianHpBar) {
+        this.guardianHpBar = guardianHpBar;
     }
 }
